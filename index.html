@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inkwell</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #1a1a1a;
+            --bg-secondary: #252525;
+            --bg-tertiary: #2d2d2d;
+            --text-primary: #e8e8e8;
+            --text-secondary: #a0a0a0;
+            --text-muted: #6e6e73;
+            --border-color: #3a3a3a;
+            --accent-color: #cc7832;
+            --accent-hover: #d89352;
+            --editor-bg: #1e1e1e;
+            --preview-bg: #252525;
+        }
+
+        body.light-mode {
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8f8f8;
+            --bg-tertiary: #f0f0f0;
+            --text-primary: #1d1d1f;
+            --text-secondary: #6e6e73;
+            --text-muted: #86868b;
+            --border-color: #e5e5e7;
+            --accent-color: #cc7832;
+            --accent-hover: #b86722;
+            --editor-bg: #ffffff;
+            --preview-bg: #f8f8f8;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Avenir Next', 'Avenir', 'Helvetica Neue', sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+
+        .toolbar {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            padding: 14px 24px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .toolbar h1 {
+            font-size: 17px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-right: auto;
+            letter-spacing: -0.3px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo {
+            width: 22px;
+            height: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .logo svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        button {
+            background: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 7px 14px;
+            border-radius: 5px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .btn-icon {
+            padding: 7px 10px;
+            font-size: 16px;
+            background: transparent;
+            color: var(--text-secondary);
+            border: 1px solid var(--border-color);
+            line-height: 1;
+        }
+
+        .btn-icon:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .editor-pane, .preview-pane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .editor-pane {
+            border-right: 1px solid var(--border-color);
+            background: var(--editor-bg);
+        }
+
+        .pane-header {
+            display: none;
+        }
+
+        textarea {
+            flex: 1;
+            border: none;
+            padding: 40px 60px;
+            font-family: 'SF Mono', 'Monaco', 'Menlo', 'Courier New', monospace;
+            font-size: 15px;
+            line-height: 1.7;
+            resize: none;
+            outline: none;
+            background: var(--editor-bg);
+            color: var(--text-primary);
+            transition: all 0.3s ease;
+        }
+
+        textarea::placeholder {
+            color: var(--text-muted);
+        }
+
+        .preview {
+            flex: 1;
+            padding: 40px 60px;
+            overflow-y: auto;
+            background: var(--preview-bg);
+            transition: all 0.3s ease;
+        }
+
+        .preview-pane {
+            background: var(--preview-bg);
+        }
+
+        /* Custom scrollbar */
+        textarea::-webkit-scrollbar,
+        .preview::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        textarea::-webkit-scrollbar-track,
+        .preview::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        textarea::-webkit-scrollbar-thumb,
+        .preview::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        textarea::-webkit-scrollbar-thumb:hover,
+        .preview::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+
+        /* Markdown Preview Styles */
+        .preview h1, .preview h2, .preview h3, .preview h4, .preview h5, .preview h6 {
+            margin-top: 32px;
+            margin-bottom: 16px;
+            font-weight: 600;
+            line-height: 1.3;
+            color: var(--text-primary);
+            letter-spacing: -0.5px;
+        }
+
+        .preview h1:first-child,
+        .preview h2:first-child,
+        .preview h3:first-child {
+            margin-top: 0;
+        }
+
+        .preview h1 {
+            font-size: 36px;
+            margin-bottom: 20px;
+        }
+
+        .preview h2 {
+            font-size: 28px;
+            margin-top: 40px;
+        }
+
+        .preview h3 {
+            font-size: 22px;
+            margin-top: 32px;
+        }
+
+        .preview h4 {
+            font-size: 18px;
+        }
+
+        .preview p {
+            margin-bottom: 20px;
+            line-height: 1.7;
+            color: var(--text-primary);
+            font-size: 16px;
+        }
+
+        .preview ul, .preview ol {
+            margin-bottom: 20px;
+            padding-left: 28px;
+        }
+
+        .preview li {
+            margin-bottom: 10px;
+            line-height: 1.7;
+            color: var(--text-primary);
+        }
+
+        .preview code {
+            background: var(--bg-tertiary);
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-family: 'SF Mono', 'Monaco', 'Menlo', monospace;
+            font-size: 14px;
+            color: var(--accent-color);
+        }
+
+        .preview pre {
+            background: var(--bg-tertiary);
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+        }
+
+        .preview pre code {
+            background: none;
+            padding: 0;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        .preview blockquote {
+            border-left: 3px solid var(--accent-color);
+            padding-left: 20px;
+            margin: 20px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        .preview a {
+            color: var(--accent-color);
+            text-decoration: none;
+            transition: opacity 0.2s;
+        }
+
+        .preview a:hover {
+            opacity: 0.8;
+        }
+
+        .preview img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            margin: 24px 0;
+        }
+
+        .preview table {
+            border-collapse: collapse;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        .preview table th, .preview table td {
+            border: 1px solid var(--border-color);
+            padding: 10px 14px;
+            text-align: left;
+        }
+
+        .preview table th {
+            background: var(--bg-tertiary);
+            font-weight: 600;
+        }
+
+        .preview hr {
+            border: none;
+            border-top: 1px solid var(--border-color);
+            margin: 32px 0;
+        }
+
+        .preview strong {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .preview em {
+            font-style: italic;
+            color: var(--text-primary);
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .filename {
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        /* Help Overlay */
+        .help-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(5px);
+        }
+
+        .help-overlay.active {
+            display: flex;
+        }
+
+        .help-content {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 32px 40px;
+            max-width: 1000px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .help-sections {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 32px;
+        }
+
+        .help-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .help-header h2 {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .help-close {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+        }
+
+        .help-close:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            transform: none;
+        }
+
+        .help-section {
+            margin-bottom: 24px;
+        }
+
+        .help-section h3 {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--accent-color);
+            margin-bottom: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-size: 13px;
+        }
+
+        .help-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .help-item:last-child {
+            border-bottom: none;
+        }
+
+        .help-item-label {
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        .help-item-syntax {
+            font-family: 'SF Mono', 'Monaco', 'Menlo', monospace;
+            font-size: 13px;
+            color: var(--accent-color);
+            background: var(--bg-tertiary);
+            padding: 4px 10px;
+            border-radius: 4px;
+        }
+
+        .help-content::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .help-content::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .help-content::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        .help-content::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <h1>
+            <div class="logo">
+                <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 3C12 3 8 3 6 5C4 7 4 11 4 11V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V11C20 11 20 7 18 5C16 3 12 3 12 3Z" stroke="var(--accent-color)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="12" cy="15" r="1.5" fill="var(--accent-color)"/>
+                    <path d="M12 16.5V22" stroke="var(--accent-color)" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+            </div>
+            Inkwell
+        </h1>
+        <span class="filename" id="filename"></span>
+        <button class="btn-icon" onclick="toggleHelp()" title="Markdown syntax">?</button>
+        <button class="btn-icon" onclick="toggleTheme()" title="Toggle theme">☀</button>
+        <button class="btn-secondary" onclick="newFile()">New</button>
+        <button class="btn-secondary" onclick="openFile()">Open</button>
+        <button onclick="saveFile()">Save</button>
+    </div>
+
+    <div class="container">
+        <div class="editor-pane">
+            <div class="pane-header">Editor</div>
+            <textarea id="editor" placeholder="Start typing your markdown here..."></textarea>
+        </div>
+        <div class="preview-pane">
+            <div class="pane-header">Preview</div>
+            <div class="preview" id="preview"></div>
+        </div>
+    </div>
+
+    <input type="file" id="fileInput" accept=".md,.markdown,.txt">
+
+    <!-- Help Overlay -->
+    <div class="help-overlay" id="helpOverlay" onclick="closeHelpIfClickedOutside(event)">
+        <div class="help-content">
+            <div class="help-header">
+                <h2>Markdown Syntax</h2>
+                <button class="help-close" onclick="toggleHelp()">×</button>
+            </div>
+
+            <div class="help-sections">
+            <!-- Column 1 -->
+            <div>
+                <div class="help-section">
+                    <h3>Headers</h3>
+                    <div class="help-item">
+                        <span class="help-item-label">Heading 1</span>
+                        <span class="help-item-syntax"># H1</span>
+                    </div>
+                    <div class="help-item">
+                        <span class="help-item-label">Heading 2</span>
+                        <span class="help-item-syntax">## H2</span>
+                    </div>
+                    <div class="help-item">
+                        <span class="help-item-label">Heading 3</span>
+                        <span class="help-item-syntax">### H3</span>
+                    </div>
+                </div>
+
+                <div class="help-section">
+                    <h3>Text Formatting</h3>
+                    <div class="help-item">
+                        <span class="help-item-label">Bold</span>
+                        <span class="help-item-syntax">**text**</span>
+                    </div>
+                    <div class="help-item">
+                        <span class="help-item-label">Italic</span>
+                        <span class="help-item-syntax">*text*</span>
+                    </div>
+                    <div class="help-item">
+                        <span class="help-item-label">Strikethrough</span>
+                        <span class="help-item-syntax">~~text~~</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column 2 -->
+            <div>
+                <div class="help-section">
+                    <h3>Lists</h3>
+                    <div class="help-item">
+                        <span class="help-item-label">Unordered</span>
+                        <span class="help-item-syntax">- item</span>
+                    </div>
+                    <div class="help-item">
+                        <span class="help-item-label">Ordered</span>
+                        <span class="help-item-syntax">1. item</span>
+                    </div>
+                    <div class="help-item">
+                        <span class="help-item-label">Checklist</span>
+                        <span class="help-item-syntax">- [ ] item</span>
+                    </div>
+                </div>
+
+                <div class="help-section">
+                    <h3>Links & Images</h3>
+                    <div class="help-item">
+                        <span class="help-item-label">Link</span>
+                        <span class="help-item-syntax">[text](url)</span>
+                    </div>
+                    <div class="help-item">
+                        <span class="help-item-label">Image</span>
+                        <span class="help-item-syntax">![alt](url)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Column 3 -->
+            <div>
+                <div class="help-section">
+                    <h3>Code & Quotes</h3>
+                    <div class="help-item">
+                        <span class="help-item-label">Inline Code</span>
+                        <span class="help-item-syntax">`code`</span>
+                    </div>
+                    <div class="help-item">
+                        <span class="help-item-label">Code Block</span>
+                        <span class="help-item-syntax">```lang</span>
+                    </div>
+                    <div class="help-item">
+                        <span class="help-item-label">Quote</span>
+                        <span class="help-item-syntax">> quote</span>
+                    </div>
+                </div>
+
+                <div class="help-section">
+                    <h3>Other</h3>
+                    <div class="help-item">
+                        <span class="help-item-label">Horizontal Rule</span>
+                        <span class="help-item-syntax">---</span>
+                    </div>
+                    <div class="help-item">
+                        <span class="help-item-label">Table</span>
+                        <span class="help-item-syntax">| a | b |</span>
+                    </div>
+                </div>
+            </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const editor = document.getElementById('editor');
+        const preview = document.getElementById('preview');
+        const fileInput = document.getElementById('fileInput');
+        const filenameDisplay = document.getElementById('filename');
+
+        let currentFileHandle = null;
+        let currentFilename = '';
+        let isDarkMode = true; // Default to dark mode
+
+        // Configure marked options for better rendering
+        marked.setOptions({
+            breaks: true,
+            gfm: true
+        });
+
+        // Initialize theme
+        function initTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme === 'light') {
+                isDarkMode = false;
+                document.body.classList.add('light-mode');
+                updateThemeIcon();
+            }
+        }
+
+        // Toggle theme
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            document.body.classList.toggle('light-mode');
+            localStorage.setItem('theme', isDarkMode ? 'dark' : 'light');
+            updateThemeIcon();
+        }
+
+        function updateThemeIcon() {
+            const themeBtns = document.querySelectorAll('.btn-icon');
+            themeBtns[1].textContent = isDarkMode ? '☀' : '🌙';
+        }
+
+        // Toggle help overlay
+        function toggleHelp() {
+            const overlay = document.getElementById('helpOverlay');
+            overlay.classList.toggle('active');
+        }
+
+        function closeHelpIfClickedOutside(event) {
+            if (event.target.id === 'helpOverlay') {
+                toggleHelp();
+            }
+        }
+
+        // Update preview on input
+        editor.addEventListener('input', () => {
+            updatePreview();
+        });
+
+        function updatePreview() {
+            const markdown = editor.value;
+            preview.innerHTML = marked.parse(markdown);
+        }
+
+        // New file
+        function newFile() {
+            editor.value = '';
+            currentFileHandle = null;
+            currentFilename = '';
+            filenameDisplay.textContent = '';
+            updatePreview();
+        }
+
+        // Open file
+        function openFile() {
+            fileInput.click();
+        }
+
+        fileInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const text = await file.text();
+                editor.value = text;
+                currentFilename = file.name;
+                filenameDisplay.textContent = currentFilename;
+                updatePreview();
+
+                // Try to get file handle for direct saving (modern browsers)
+                if ('showOpenFilePicker' in window) {
+                    try {
+                        const [handle] = await window.showOpenFilePicker({
+                            types: [{
+                                description: 'Markdown Files',
+                                accept: {'text/markdown': ['.md', '.markdown'], 'text/plain': ['.txt']}
+                            }]
+                        });
+                        currentFileHandle = handle;
+                        const file = await handle.getFile();
+                        const text = await file.text();
+                        editor.value = text;
+                        currentFilename = file.name;
+                        filenameDisplay.textContent = currentFilename;
+                        updatePreview();
+                    } catch (err) {
+                        // User cancelled or error occurred
+                    }
+                }
+            }
+        });
+
+        // Save file
+        async function saveFile() {
+            const content = editor.value;
+
+            // Try to use File System Access API (modern browsers)
+            if ('showSaveFilePicker' in window) {
+                try {
+                    let handle = currentFileHandle;
+
+                    // If we don't have a handle, ask for one
+                    if (!handle) {
+                        handle = await window.showSaveFilePicker({
+                            suggestedName: currentFilename || 'untitled.md',
+                            types: [{
+                                description: 'Markdown Files',
+                                accept: {'text/markdown': ['.md', '.markdown']}
+                            }]
+                        });
+                        currentFileHandle = handle;
+                    }
+
+                    const writable = await handle.createWritable();
+                    await writable.write(content);
+                    await writable.close();
+
+                    currentFilename = handle.name;
+                    filenameDisplay.textContent = currentFilename;
+
+                } catch (err) {
+                    // User cancelled or error - fall back to download
+                    downloadFile(content);
+                }
+            } else {
+                // Fallback for older browsers
+                downloadFile(content);
+            }
+        }
+
+        function downloadFile(content) {
+            const blob = new Blob([content], { type: 'text/markdown' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = currentFilename || 'untitled.md';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // Initialize with some sample content
+        editor.value = `# Welcome to Inkwell
+
+A beautiful, minimal markdown editor for your Mac.
+
+## Features
+
+- **Dark Mode First**: Elegant dark theme with light mode toggle
+- **Live Preview**: See your markdown rendered in real-time
+- **Split View**: Editor and preview side by side
+- **File Operations**: Create, open, and save .md files
+- **Clean Design**: Distraction-free writing experience
+
+## Getting Started
+
+1. Click **New** to start a fresh document
+2. Click **Open** to load an existing markdown file
+3. Start typing in the editor on the left
+4. See your formatted text appear on the right
+5. Click **Save** to save your work
+6. Use the theme toggle (☀/🌙) to switch between dark and light modes
+
+### Code Example
+
+\`\`\`javascript
+function greet(name) {
+    console.log(\`Hello, \${name}!\`);
+}
+\`\`\`
+
+> "The best writing is rewriting." — E.B. White
+
+Enjoy writing!`;
+
+        initTheme();
+        updatePreview();
+    </script>
+</body>
+</html>
