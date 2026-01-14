@@ -632,6 +632,8 @@
         let currentFileHandle = null;
         let currentFilename = '';
         let isDarkMode = true; // Default to dark mode
+        let hasUnsavedChanges = false;
+        let lastSavedContent = '';
 
         // Configure marked options for better rendering
         marked.setOptions({
@@ -677,6 +679,7 @@
         // Update preview on input
         editor.addEventListener('input', () => {
             updatePreview();
+            checkForUnsavedChanges();
         });
 
         function updatePreview() {
@@ -684,17 +687,33 @@
             preview.innerHTML = marked.parse(markdown);
         }
 
+        function checkForUnsavedChanges() {
+            hasUnsavedChanges = editor.value !== lastSavedContent;
+        }
+
         // New file
         function newFile() {
+            if (hasUnsavedChanges) {
+                const confirmed = confirm('You have unsaved changes. Are you sure you want to create a new file?');
+                if (!confirmed) return;
+            }
+
             editor.value = '';
             currentFileHandle = null;
             currentFilename = '';
             filenameDisplay.textContent = '';
+            lastSavedContent = '';
+            hasUnsavedChanges = false;
             updatePreview();
         }
 
         // Open file
         function openFile() {
+            if (hasUnsavedChanges) {
+                const confirmed = confirm('You have unsaved changes. Are you sure you want to open a different file?');
+                if (!confirmed) return;
+            }
+
             fileInput.click();
         }
 
@@ -705,6 +724,8 @@
                 editor.value = text;
                 currentFilename = file.name;
                 filenameDisplay.textContent = currentFilename;
+                lastSavedContent = text;
+                hasUnsavedChanges = false;
                 updatePreview();
 
                 // Try to get file handle for direct saving (modern browsers)
@@ -722,6 +743,8 @@
                         editor.value = text;
                         currentFilename = file.name;
                         filenameDisplay.textContent = currentFilename;
+                        lastSavedContent = text;
+                        hasUnsavedChanges = false;
                         updatePreview();
                     } catch (err) {
                         // User cancelled or error occurred
@@ -757,10 +780,15 @@
 
                     currentFilename = handle.name;
                     filenameDisplay.textContent = currentFilename;
+                    lastSavedContent = content;
+                    hasUnsavedChanges = false;
 
                 } catch (err) {
                     // User cancelled or error - fall back to download
-                    downloadFile(content);
+                    if (err.name !== 'AbortError') {
+                        downloadFile(content);
+                    }
+                    return;
                 }
             } else {
                 // Fallback for older browsers
@@ -776,7 +804,17 @@
             a.download = currentFilename || 'untitled.md';
             a.click();
             URL.revokeObjectURL(url);
+            lastSavedContent = content;
+            hasUnsavedChanges = false;
         }
+
+        // Warn before closing/refreshing if there are unsaved changes
+        window.addEventListener('beforeunload', (e) => {
+            if (hasUnsavedChanges) {
+                e.preventDefault();
+                e.returnValue = ''; // Chrome requires returnValue to be set
+            }
+        });
 
         // Initialize with some sample content
         editor.value = `# Welcome to Inkwell
